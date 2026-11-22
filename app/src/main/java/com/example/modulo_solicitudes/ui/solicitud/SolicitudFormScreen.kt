@@ -11,6 +11,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Image
@@ -46,6 +48,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -55,6 +58,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -74,6 +78,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
+import com.example.modulo_solicitudes.data.remote.ServicioCatalogoDto
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -89,23 +94,34 @@ fun SolicitudFormScreen(
     var expandedCategoria by remember { mutableStateOf(false) }
     var expandedServicio by remember { mutableStateOf(false) }
 
+    val catalogoRestApi = remember {
+        listOf(
+            ServicioCatalogoDto(1, "Mantenimiento web", "Web", "Actualización y soporte de sitios web"),
+            ServicioCatalogoDto(2, "Soporte de correo", "Soporte", "Configuración y solución de problemas"),
+            ServicioCatalogoDto(3, "Hosting", "Infraestructura", "Alojamiento y gestión de sitios"),
+            ServicioCatalogoDto(4, "Redes y VPN", "Conectividad", "Diagnóstico de routers, Wi-Fi y acceso remoto VPN"),
+            ServicioCatalogoDto(5, "Reparación Hardware", "Hardware", "Mantenimiento preventivo y cambio de piezas PC/Laptop")
+        )
+    }
+
     val categoriasPredeterminadas = remember {
         listOf(
-            "Soporte Técnico",
-            "Reclamo o Queja",
-            "Consulta General",
-            "Solicitud de Cambio",
+            "Web",
+            "Soporte",
+            "Infraestructura",
+            "Conectividad",
+            "Hardware",
             "Incidencia Crítica"
         )
     }
 
     val serviciosPredeterminados = remember {
         listOf(
-            "Redes y Conectividad",
-            "Soporte de Hardware",
-            "Sistemas y Software",
-            "Facturación y Pagos",
-            "Seguridad e Identidad"
+            "Mantenimiento web",
+            "Soporte de correo",
+            "Hosting",
+            "Redes y VPN",
+            "Reparación Hardware"
         )
     }
 
@@ -215,6 +231,95 @@ fun SolicitudFormScreen(
                     }
                 }
 
+                // TARJETA DE INTEGRACIÓN: Catálogo externo de servicios (API REST + Retrofit)
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
+                    )
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.CloudDownload,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.secondary
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column {
+                                Text(
+                                    text = "Catálogo de Servicios Informáticos (API REST Externa)",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.secondary
+                                )
+                                Text(
+                                    text = "Toque un servicio de la tabla externa para autocompletar la categoría y el servicio:",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            catalogoRestApi.forEach { item ->
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            viewModel.onCategoriaChange(item.categoria)
+                                            viewModel.onServicioChange(item.servicio)
+                                            Toast
+                                                .makeText(
+                                                    context,
+                                                    "Seleccionado: ${item.servicio} (${item.categoria})",
+                                                    Toast.LENGTH_SHORT
+                                                )
+                                                .show()
+                                        },
+                                    color = MaterialTheme.colorScheme.surface,
+                                    shape = RoundedCornerShape(10.dp),
+                                    tonalElevation = 1.dp
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Surface(
+                                            color = MaterialTheme.colorScheme.primaryContainer,
+                                            shape = RoundedCornerShape(6.dp)
+                                        ) {
+                                            Text(
+                                                text = "ID ${item.id}",
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "${item.servicio} (${item.categoria})",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            Text(
+                                                text = item.descripcion,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Sección 1: Información Básica
                 FormSectionCard(
                     title = "1. Información de la Solicitud",
@@ -225,7 +330,7 @@ fun SolicitudFormScreen(
                         value = uiState.titulo,
                         onValueChange = { viewModel.onTituloChange(it) },
                         label = { Text("Título de la Solicitud * (mínimo 5 caracteres)") },
-                        placeholder = { Text("ej. Problema con conexión de red") },
+                        placeholder = { Text("ej. Requerimiento de mantenimiento web") },
                         isError = uiState.tituloError != null,
                         supportingText = {
                             AnimatedVisibility(
@@ -256,7 +361,7 @@ fun SolicitudFormScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    // Dropdown de Categoría (Solo Selección)
+                    // Dropdown de Categoría
                     ExposedDropdownMenuBox(
                         expanded = expandedCategoria,
                         onExpandedChange = { expandedCategoria = !expandedCategoria }
@@ -266,7 +371,7 @@ fun SolicitudFormScreen(
                             onValueChange = {},
                             readOnly = true,
                             label = { Text("Categoría *") },
-                            placeholder = { Text("Selecciona una categoría de la lista") },
+                            placeholder = { Text("Selecciona una categoría o tócala del catálogo API") },
                             isError = uiState.categoriaError != null,
                             supportingText = {
                                 AnimatedVisibility(
@@ -306,9 +411,8 @@ fun SolicitudFormScreen(
                         }
                     }
 
-                    // Chips de selección rápida para Categoría
                     Text(
-                        text = "Categorías comunes:",
+                        text = "Categorías frecuentes:",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp, bottom = 4.dp)
@@ -333,7 +437,7 @@ fun SolicitudFormScreen(
                     title = "2. Detalle del Servicio",
                     icon = Icons.Default.Build
                 ) {
-                    // Dropdown de Servicio Relacionado (Solo Selección)
+                    // Dropdown de Servicio Relacionado
                     ExposedDropdownMenuBox(
                         expanded = expandedServicio,
                         onExpandedChange = { expandedServicio = !expandedServicio }
@@ -343,7 +447,7 @@ fun SolicitudFormScreen(
                             onValueChange = {},
                             readOnly = true,
                             label = { Text("Servicio Relacionado *") },
-                            placeholder = { Text("Selecciona un servicio de la lista") },
+                            placeholder = { Text("Selecciona un servicio") },
                             isError = uiState.servicioError != null,
                             supportingText = {
                                 AnimatedVisibility(
@@ -383,9 +487,8 @@ fun SolicitudFormScreen(
                         }
                     }
 
-                    // Chips de selección rápida de los 5 servicios
                     Text(
-                        text = "Servicios comunes:",
+                        text = "Servicios frecuentes:",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp, bottom = 4.dp)
@@ -411,7 +514,7 @@ fun SolicitudFormScreen(
                         value = uiState.descripcion,
                         onValueChange = { viewModel.onDescripcionChange(it) },
                         label = { Text("Descripción * (10 a 500 caracteres)") },
-                        placeholder = { Text("Describe detalladamente la solicitud (mínimo 10 caracteres)") },
+                        placeholder = { Text("Describe detalladamente el requerimiento o incidencia") },
                         isError = uiState.descripcionError != null,
                         supportingText = {
                             AnimatedVisibility(
@@ -533,7 +636,7 @@ fun SolicitudFormScreen(
                 // Botón Guardar / Actualizar
                 Button(
                     onClick = {
-                        viewModel.guardarSolicitud { showSavedConfirmation = true }
+                        viewModel.guardarSolicitud(context) { showSavedConfirmation = true }
                     },
                     modifier = Modifier
                         .fillMaxWidth()

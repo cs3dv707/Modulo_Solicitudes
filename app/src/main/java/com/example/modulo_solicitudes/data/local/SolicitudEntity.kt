@@ -15,5 +15,11 @@ data class SolicitudEntity(
     val evidenciaUri: String? = null,
     val estado: String = "Recibida",
     val fechaHora: Long = System.currentTimeMillis(),
-    val motivoCierre: String? = null
+    val motivoCierre: String? = null,
+    val prioridad: String = "Media",
+    val tecnicoAsignado: String? = null,
+    val clienteNombre: String = "Cliente Demostración",
+    val historialCambios: String? = null,
+    val comentariosAvances: String? = null,
+    val solicitudInfoAdicional: String? = null
 )

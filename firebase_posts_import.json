@@ -1,0 +1,62 @@
+{
+  "post_1": {
+    "id": 1,
+    "title": "Mantenimiento Preventivo de Servidores",
+    "body": "Ejecución de parches de seguridad, actualización de kernel y respaldo de base de datos en servidores cloud.",
+    "userId": 1
+  },
+  "post_2": {
+    "id": 2,
+    "title": "Soporte Técnico de Correo Corporativo",
+    "body": "Resolución de problemas de acceso IMAP/SMTP y sincronización de buzones en dispositivos móviles.",
+    "userId": 1
+  },
+  "post_3": {
+    "id": 3,
+    "title": "Optimización de Conectividad Wi-Fi",
+    "body": "Ajuste de canales en Access Points y diagnóstico de cobertura en salas de reuniones.",
+    "userId": 2
+  },
+  "post_4": {
+    "id": 4,
+    "title": "Reparación de Hardware PC Contabilidad",
+    "body": "Reemplazo de fuente de poder defectuosa y limpieza física interna de la unidad.",
+    "userId": 2
+  },
+  "post_5": {
+    "id": 5,
+    "title": "Configuración de Acceso Remoto VPN",
+    "body": "Generación e instalación de certificados SSL VPN para trabajo remoto seguro.",
+    "userId": 1
+  },
+  "post_6": {
+    "id": 6,
+    "title": "Despliegue de Certificados SSL Web",
+    "body": "Renovación e instalación de certificados HTTPS en servidor web corporativo.",
+    "userId": 3
+  },
+  "post_7": {
+    "id": 7,
+    "title": "Migración de Base de Datos a Firebase",
+    "body": "Sincronización inicial y respaldo de colecciones en Firebase Realtime Database.",
+    "userId": 3
+  },
+  "post_8": {
+    "id": 8,
+    "title": "Auditoría de Antivirus y Cortafuegos",
+    "body": "Verificación de actualización de firmas de virus en 25 estaciones de trabajo.",
+    "userId": 2
+  },
+  "post_9": {
+    "id": 9,
+    "title": "Ampliación de Disco en Servidor VPS",
+    "body": "Extensión de volumen de almacenamiento de 100GB a 300GB sin interrupción del servicio.",
+    "userId": 1
+  },
+  "post_10": {
+    "id": 10,
+    "title": "Capacitación en Ciberseguridad TI",
+    "body": "Taller práctico sobre prevención de ataques Phishing y buenas prácticas de contraseñas.",
+    "userId": 3
+  }
+}

@@ -4,6 +4,7 @@ import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -13,7 +14,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.modulo_solicitudes.data.local.AppDatabase
+import com.example.modulo_solicitudes.data.repository.PostRepository
 import com.example.modulo_solicitudes.data.repository.SolicitudRepository
+import com.example.modulo_solicitudes.ui.api.PostScreen
+import com.example.modulo_solicitudes.ui.api.PostViewModel
 import com.example.modulo_solicitudes.ui.login.LoginScreen
 import com.example.modulo_solicitudes.ui.login.LoginViewModel
 import com.example.modulo_solicitudes.ui.menu.MenuScreen
@@ -35,6 +39,7 @@ fun AppNavigation(database: AppDatabase) {
     val loginViewModel: LoginViewModel = viewModel()
     val loginUiState by loginViewModel.uiState.collectAsState()
     val userRole = loginUiState.loggedRole
+    val loggedDisplayName = loginUiState.loggedDisplayName
 
     NavHost(
         navController = navController,
@@ -54,6 +59,7 @@ fun AppNavigation(database: AppDatabase) {
         composable("menu") {
             MenuScreen(
                 userRole = userRole,
+                loggedDisplayName = loggedDisplayName,
                 onNavigateToLista = {
                     navController.navigate("lista_solicitudes")
                 },
@@ -63,6 +69,9 @@ fun AppNavigation(database: AppDatabase) {
                 onNavigateToForm = {
                     solicitudViewModel.resetFormulario()
                     navController.navigate("formulario_solicitud")
+                },
+                onNavigateToApiPosts = {
+                    navController.navigate("api_posts")
                 },
                 onLogout = {
                     loginViewModel.resetState()
@@ -76,6 +85,7 @@ fun AppNavigation(database: AppDatabase) {
         composable("lista_solicitudes") {
             ListaSolicitudesScreen(
                 userRole = userRole,
+                loggedDisplayName = loggedDisplayName,
                 viewModel = solicitudViewModel,
                 onNavigateToForm = {
                     solicitudViewModel.resetFormulario()
@@ -142,6 +152,19 @@ fun AppNavigation(database: AppDatabase) {
                 onNavigateToEdit = {
                     navController.navigate("formulario_solicitud")
                 },
+                onBack = {
+                    navController.popBackStack()
+                }
+            )
+        }
+
+        composable("api_posts") {
+            val postRepository = remember { PostRepository(database.solicitudDao()) }
+            val postViewModel: PostViewModel = viewModel(
+                factory = PostViewModel.provideFactory(postRepository)
+            )
+            PostScreen(
+                viewModel = postViewModel,
                 onBack = {
                     navController.popBackStack()
                 }

@@ -1,7 +1,9 @@
 package com.example.modulo_solicitudes.ui.solicitud
 
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -16,38 +18,48 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Comment
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Engineering
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PriorityHigh
 import androidx.compose.material.icons.filled.QrCode
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -64,15 +76,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.modulo_solicitudes.data.local.SolicitudEntity
+import com.example.modulo_solicitudes.ui.login.LoginValidation
 import com.example.modulo_solicitudes.ui.login.UserRole
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.MultiFormatWriter
@@ -93,113 +106,282 @@ fun SolicitudDetailScreen(
         viewModel.cargarSolicitudPorId(solicitudId)
     }
 
+    val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
     val solicitud = uiState.solicitudSeleccionada
-    val isAdmin = userRole == UserRole.ADMIN
 
-    var showCierreDialog by remember { mutableStateOf(false) }
+    val isAdmin = userRole == UserRole.ADMIN
+    val isTecnico = userRole == UserRole.TECNICO
+    val isCliente = userRole == UserRole.USER || userRole == UserRole.CLIENTE
+
+    // Dialog states
+    var showAsignarDialog by remember { mutableStateOf(false) }
+    var showPedirInfoDialog by remember { mutableStateOf(false) }
+    var showResponderInfoDialog by remember { mutableStateOf(false) }
+    var showRegistrarAvanceDialog by remember { mutableStateOf(false) }
+    var showProponerResolucionDialog by remember { mutableStateOf(false) }
+    var showReaperturaDialog by remember { mutableStateOf(false) }
     var showDeleteConfirmDialog by remember { mutableStateOf(false) }
 
-    val listaMotivosPredeterminados = remember {
-        listOf(
-            "Completado",
-            "Resuelto por el usuario",
-            "No procede / Rechazado",
-            "Duplicado",
-            "Atendido por proveedor externo",
-            "Otros"
-        )
-    }
+    // Dialog form values
+    var selectedTecnico by remember { mutableStateOf(LoginValidation.TECNICOS_DISPONIBLES.first().displayName) }
+    var selectedPrioridad by remember { mutableStateOf("Media") }
+    var expandedTecnicoMenu by remember { mutableStateOf(false) }
+    var mensajePedirInfo by remember { mutableStateOf("") }
+    var respuestaClienteInfo by remember { mutableStateOf("") }
+    var avanceComentarioTexto by remember { mutableStateOf("") }
+    var propuestaResolucionTexto by remember { mutableStateOf("") }
+    var motivoReaperturaTexto by remember { mutableStateOf("") }
 
-    var motivoSeleccionado by remember { mutableStateOf(listaMotivosPredeterminados.first()) }
-    var motivoDetalleCustom by remember { mutableStateOf("") }
-
-    if (showCierreDialog && solicitud != null) {
+    // Admin Dialog: Asignar Técnico y Prioridad
+    if (showAsignarDialog && solicitud != null) {
         AlertDialog(
-            onDismissRequest = { showCierreDialog = false },
-            title = {
-                Text(
-                    text = "Motivo de Cierre de Solicitud",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-            },
+            onDismissRequest = { showAsignarDialog = false },
+            title = { Text("Definir Prioridad y Asignar Técnico", fontWeight = FontWeight.Bold) },
             text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = "Seleccione el motivo por el cual se cierra la solicitud \"${solicitud.codigo}\":",
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Seleccione la prioridad y el técnico responsable para la solicitud ${solicitud.codigo}:")
 
-                    Column(modifier = Modifier.selectableGroup()) {
-                        listaMotivosPredeterminados.forEach { opcion ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(44.dp)
-                                    .selectable(
-                                        selected = (opcion == motivoSeleccionado),
-                                        onClick = { motivoSeleccionado = opcion },
-                                        role = Role.RadioButton
-                                    ),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                RadioButton(
-                                    selected = (opcion == motivoSeleccionado),
-                                    onClick = null
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = opcion,
-                                    style = MaterialTheme.typography.bodyMedium
+                    Text("Prioridad:", style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Alta", "Media", "Baja").forEach { prio ->
+                            FilterChip(
+                                selected = selectedPrioridad == prio,
+                                onClick = { selectedPrioridad = prio },
+                                label = { Text(prio) }
+                            )
+                        }
+                    }
+
+                    Text("Técnico Asignado:", style = MaterialTheme.typography.labelLarge)
+                    ExposedDropdownMenuBox(
+                        expanded = expandedTecnicoMenu,
+                        onExpandedChange = { expandedTecnicoMenu = !expandedTecnicoMenu }
+                    ) {
+                        OutlinedTextField(
+                            value = selectedTecnico,
+                            onValueChange = {},
+                            readOnly = true,
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedTecnicoMenu) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .menuAnchor(MenuAnchorType.PrimaryNotEditable, true)
+                        )
+                        ExposedDropdownMenu(
+                            expanded = expandedTecnicoMenu,
+                            onDismissRequest = { expandedTecnicoMenu = false }
+                        ) {
+                            LoginValidation.TECNICOS_DISPONIBLES.forEach { tec ->
+                                DropdownMenuItem(
+                                    text = { Text("${tec.displayName} (${tec.especialidad})") },
+                                    onClick = {
+                                        selectedTecnico = tec.displayName
+                                        expandedTecnicoMenu = false
+                                    }
                                 )
                             }
                         }
                     }
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    viewModel.asignarTecnicoYPrioridad(solicitud, selectedTecnico, selectedPrioridad, context)
+                    showAsignarDialog = false
+                }) {
+                    Text("Guardar y Asignar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAsignarDialog = false }) { Text("Cancelar") }
+            }
+        )
+    }
 
-                    if (motivoSeleccionado == "Otros") {
-                        OutlinedTextField(
-                            value = motivoDetalleCustom,
-                            onValueChange = { motivoDetalleCustom = it },
-                            label = { Text("Especifique el motivo") },
-                            placeholder = { Text("ej. Solicitud cancelada por requerimiento institucional") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true
-                        )
-                    }
+    // Admin Dialog: Solicitar Información Adicional
+    if (showPedirInfoDialog && solicitud != null) {
+        AlertDialog(
+            onDismissRequest = { showPedirInfoDialog = false },
+            title = { Text("Solicitar Información Adicional", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Escriba la información o documento que requiere del cliente:")
+                    OutlinedTextField(
+                        value = mensajePedirInfo,
+                        onValueChange = { mensajePedirInfo = it },
+                        label = { Text("Mensaje para el cliente") },
+                        placeholder = { Text("ej. Adjunte fotografía del mensaje de error o indique piso/oficina") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        val motivoFinal = if (motivoSeleccionado == "Otros" && motivoDetalleCustom.isNotBlank()) {
-                            "Otros: ${motivoDetalleCustom.trim()}"
-                        } else {
-                            motivoSeleccionado
+                        if (mensajePedirInfo.isNotBlank()) {
+                            viewModel.solicitarInformacionAdicional(solicitud, mensajePedirInfo.trim(), context)
+                            showPedirInfoDialog = false
+                            mensajePedirInfo = ""
                         }
-                        viewModel.actualizarEstadoSolicitud(
-                            solicitud = solicitud,
-                            nuevoEstado = "Cerrado",
-                            motivoCierre = motivoFinal
-                        )
-                        showCierreDialog = false
                     }
                 ) {
-                    Text("Confirmar Cierre")
+                    Text("Enviar Solicitud")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showCierreDialog = false }) {
-                    Text("Cancelar")
-                }
+                TextButton(onClick = { showPedirInfoDialog = false }) { Text("Cancelar") }
             }
         )
     }
 
-    if (showDeleteConfirmDialog && solicitud != null && !isAdmin) {
+    // Cliente Dialog: Responder Información Adicional
+    if (showResponderInfoDialog && solicitud != null) {
+        AlertDialog(
+            onDismissRequest = { showResponderInfoDialog = false },
+            title = { Text("Responder Información Adicional", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Detalle la información solicitada por el administrador:")
+                    OutlinedTextField(
+                        value = respuestaClienteInfo,
+                        onValueChange = { respuestaClienteInfo = it },
+                        label = { Text("Tu Respuesta / Detalles") },
+                        modifier = Modifier.fillMaxWidth(),
+                        maxLines = 4
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (respuestaClienteInfo.isNotBlank()) {
+                            viewModel.responderInformacionAdicional(solicitud, respuestaClienteInfo.trim(), context)
+                            showResponderInfoDialog = false
+                            respuestaClienteInfo = ""
+                        }
+                    }
+                ) {
+                    Text("Enviar Respuesta")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResponderInfoDialog = false }) { Text("Cancelar") }
+            }
+        )
+    }
+
+    // Técnico Dialog: Registrar Avances y Evidencias
+    if (showRegistrarAvanceDialog && solicitud != null) {
+        AlertDialog(
+            onDismissRequest = { showRegistrarAvanceDialog = false },
+            title = { Text("Registrar Avances y Evidencias", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Describa el avance técnico realizado:")
+                    OutlinedTextField(
+                        value = avanceComentarioTexto,
+                        onValueChange = { avanceComentarioTexto = it },
+                        label = { Text("Comentario / Nota de avance") },
+                        placeholder = { Text("ej. Se reemplazó el cable de red y se probó conectividad") },
+                        modifier = Modifier.fillMaxWidth(),
+                        maxLines = 4
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (avanceComentarioTexto.isNotBlank()) {
+                            viewModel.registrarAvanceYEvidencia(solicitud, avanceComentarioTexto.trim(), null, context)
+                            showRegistrarAvanceDialog = false
+                            avanceComentarioTexto = ""
+                        }
+                    }
+                ) {
+                    Text("Registrar Avance")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRegistrarAvanceDialog = false }) { Text("Cancelar") }
+            }
+        )
+    }
+
+    // Técnico Dialog: Proponer Resolución
+    if (showProponerResolucionDialog && solicitud != null) {
+        AlertDialog(
+            onDismissRequest = { showProponerResolucionDialog = false },
+            title = { Text("Proponer Resolución de Solicitud", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Describa la solución final entregada al cliente:")
+                    OutlinedTextField(
+                        value = propuestaResolucionTexto,
+                        onValueChange = { propuestaResolucionTexto = it },
+                        label = { Text("Detalle de la resolución") },
+                        placeholder = { Text("ej. Configuración de Wi-Fi completada y verificado correcto funcionamiento") },
+                        modifier = Modifier.fillMaxWidth(),
+                        maxLines = 4
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (propuestaResolucionTexto.isNotBlank()) {
+                            viewModel.proponerResolucion(solicitud, propuestaResolucionTexto.trim(), context)
+                            showProponerResolucionDialog = false
+                            propuestaResolucionTexto = ""
+                        }
+                    }
+                ) {
+                    Text("Proponer Resolución")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showProponerResolucionDialog = false }) { Text("Cancelar") }
+            }
+        )
+    }
+
+    // Cliente Dialog: Pedir Reapertura
+    if (showReaperturaDialog && solicitud != null) {
+        AlertDialog(
+            onDismissRequest = { showReaperturaDialog = false },
+            title = { Text("Solicitar Reapertura de Solicitud", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Indique la razón por la cual solicita reabrir la atención:")
+                    OutlinedTextField(
+                        value = motivoReaperturaTexto,
+                        onValueChange = { motivoReaperturaTexto = it },
+                        label = { Text("Motivo de reapertura") },
+                        placeholder = { Text("ej. El problema persiste o no quedó completamente resuelto") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (motivoReaperturaTexto.isNotBlank()) {
+                            viewModel.pedirReapertura(solicitud, motivoReaperturaTexto.trim(), context)
+                            showReaperturaDialog = false
+                            motivoReaperturaTexto = ""
+                        }
+                    }
+                ) {
+                    Text("Enviar Reapertura")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showReaperturaDialog = false }) { Text("Cancelar") }
+            }
+        )
+    }
+
+    // Confirm Delete Dialog
+    if (showDeleteConfirmDialog && solicitud != null && isCliente) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirmDialog = false },
             title = { Text("Eliminar Solicitud") },
@@ -248,7 +430,7 @@ fun SolicitudDetailScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     CircularProgressIndicator()
                     Spacer(modifier = Modifier.height(16.dp))
-                    Text("Cargando información de la solicitud...", style = MaterialTheme.typography.bodyMedium)
+                    Text("Cargando información...", style = MaterialTheme.typography.bodyMedium)
                 }
             }
         } else {
@@ -263,7 +445,7 @@ fun SolicitudDetailScreen(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // Tarjeta 1: Encabezado y Código
+                // Tarjeta 1: Encabezado, Código y WhatsApp Simulado
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
@@ -289,7 +471,10 @@ fun SolicitudDetailScreen(
                                 )
                             }
 
-                            EstadoChip(estado = solicitud.estado)
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                PrioridadChip(prioridad = solicitud.prioridad)
+                                EstadoChip(estado = solicitud.estado)
+                            }
                         }
 
                         Spacer(modifier = Modifier.height(12.dp))
@@ -317,159 +502,274 @@ fun SolicitudDetailScreen(
                                 color = MaterialTheme.colorScheme.outline
                             )
                         }
-                    }
-                }
 
-                // Tarjeta Especial: Motivo de Cierre si existe
-                if (!solicitud.motivoCierre.isNullOrEmpty()) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f)
-                        ),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
+                        if (!solicitud.tecnicoAsignado.isNullOrEmpty()) {
+                            Spacer(modifier = Modifier.height(6.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
-                                    imageVector = Icons.Default.Info,
+                                    imageVector = Icons.Default.Engineering,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.error
+                                    modifier = Modifier.size(16.dp),
+                                    tint = MaterialTheme.colorScheme.tertiary
                                 )
-                                Spacer(modifier = Modifier.width(8.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "Motivo de Cierre de la Solicitud",
-                                    style = MaterialTheme.typography.titleMedium,
+                                    text = "Responsable: ${solicitud.tecnicoAsignado}",
+                                    style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.error
+                                    color = MaterialTheme.colorScheme.tertiary
                                 )
                             }
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = solicitud.motivoCierre,
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onErrorContainer
-                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        // Botón: Compartir referencia por WhatsApp (simulado)
+                        OutlinedButton(
+                            onClick = {
+                                val mensaje = "Hola, comparto la referencia de mi solicitud N° ${solicitud.codigo}:\n• Título: ${solicitud.titulo}\n• Estado actual: ${solicitud.estado}\n• Servicio: ${solicitud.servicio}"
+                                val intent = Intent(Intent.ACTION_VIEW).apply {
+                                    data = Uri.parse("https://api.whatsapp.com/send?text=${Uri.encode(mensaje)}")
+                                }
+                                runCatching {
+                                    context.startActivity(intent)
+                                }.onFailure {
+                                    Toast.makeText(context, "Simulado WhatsApp:\n$mensaje", Toast.LENGTH_LONG).show()
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(imageVector = Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Compartir referencia por WhatsApp (simulado)")
                         }
                     }
                 }
 
-                // Sección Exclusiva Admin: Cambiar Estado
-                if (isAdmin) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f)
-                        ),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Default.AdminPanelSettings,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "Gestión de Estado (Administrador)",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = "Seleccione el nuevo estado para esta solicitud:",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-
-                            Spacer(modifier = Modifier.height(12.dp))
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                // Sección 2: ACCIONES POR PERFIL SEGÚN DIAGRAMA
+                when {
+                    // ACCIONES ADMINISTRADOR / COORDINADOR
+                    isAdmin -> {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f)
+                            ),
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                val opcionesEstado = listOf("Recibida", "En Proceso", "Resuelta", "Cerrado")
-                                opcionesEstado.forEach { estado ->
-                                    val isSelected = solicitud.estado.equals(estado, ignoreCase = true)
-                                    FilterChip(
-                                        selected = isSelected,
-                                        onClick = {
-                                            if (estado == "Cerrado") {
-                                                showCierreDialog = true
-                                            } else {
-                                                viewModel.actualizarEstadoSolicitud(
-                                                    solicitud = solicitud,
-                                                    nuevoEstado = estado,
-                                                    motivoCierre = null
-                                                )
-                                            }
-                                        },
-                                        label = {
-                                            Text(
-                                                text = estado,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                                            )
-                                        }
-                                    )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(imageVector = Icons.Default.AdminPanelSettings, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Acciones Administrador / Coordinador", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                }
+
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(
+                                        onClick = { showAsignarDialog = true },
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Icon(imageVector = Icons.Default.Engineering, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Asignar Técnico & Prioridad", style = MaterialTheme.typography.labelSmall)
+                                    }
+
+                                    OutlinedButton(
+                                        onClick = { showPedirInfoDialog = true },
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Icon(imageVector = Icons.AutoMirrored.Filled.Comment, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Pedir Info Adicional", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(
+                                        onClick = { viewModel.actualizarEstadoSolicitud(solicitud, "En revisión", null, context) },
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Text("Cambiar a En Revisión", style = MaterialTheme.typography.labelSmall)
+                                    }
+
+                                    OutlinedButton(
+                                        onClick = { viewModel.actualizarEstadoSolicitud(solicitud, "Cancelada", "Cancelada por Administrador", context) },
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                                    ) {
+                                        Text("Cancelar Solicitud", style = MaterialTheme.typography.labelSmall)
+                                    }
                                 }
                             }
                         }
                     }
-                } else {
-                    // Sección Exclusiva Usuario: Modificar / Adjuntar / Borrar
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                        ),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+
+                    // ACCIONES TÉCNICO
+                    isTecnico -> {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.4f)
+                            ),
+                            shape = RoundedCornerShape(16.dp)
                         ) {
-                            Text(
-                                text = "Acciones de Usuario",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-
-                            Button(
-                                onClick = {
-                                    viewModel.cargarSolicitudParaEdicion(solicitud)
-                                    onNavigateToEdit(solicitud)
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp)
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Icon(imageVector = Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Modificar Solicitud / Adjuntar Información")
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(imageVector = Icons.Default.Engineering, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Acciones Soporte Técnico", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.tertiary)
+                                }
+
+                                if (solicitud.estado == "Asignada") {
+                                    Button(
+                                        onClick = { viewModel.actualizarEstadoSolicitud(solicitud, "En proceso", null, context) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Icon(imageVector = Icons.Default.Build, contentDescription = null)
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("Iniciar Trabajo (Cambiar a En proceso)")
+                                    }
+                                }
+
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(
+                                        onClick = { showRegistrarAvanceDialog = true },
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Icon(imageVector = Icons.AutoMirrored.Filled.Comment, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Registrar Avances", style = MaterialTheme.typography.labelSmall)
+                                    }
+
+                                    Button(
+                                        onClick = { showProponerResolucionDialog = true },
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary)
+                                    ) {
+                                        Icon(imageVector = Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Proponer Resolución", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
                             }
+                        }
+                    }
 
-                            OutlinedButton(
-                                onClick = { showDeleteConfirmDialog = true },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = MaterialTheme.colorScheme.error
-                                )
+                    // ACCIONES CLIENTE
+                    else -> {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                            ),
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Icon(imageVector = Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Eliminar Solicitud")
+                                Text("Acciones del Cliente", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+
+                                if (solicitud.estado == "Pendiente de información") {
+                                    Button(
+                                        onClick = { showResponderInfoDialog = true },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Icon(imageVector = Icons.AutoMirrored.Filled.Send, contentDescription = null)
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("Responder Información Solicitada")
+                                    }
+                                }
+
+                                if (solicitud.estado == "Resuelta") {
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(
+                                            onClick = { viewModel.confirmarResolucion(solicitud, context) },
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(12.dp)
+                                        ) {
+                                            Icon(imageVector = Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text("Confirmar Resolución", style = MaterialTheme.typography.labelSmall)
+                                        }
+
+                                        OutlinedButton(
+                                            onClick = { showReaperturaDialog = true },
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(12.dp)
+                                        ) {
+                                            Icon(imageVector = Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text("Pedir Reapertura", style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                }
+
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            viewModel.cargarSolicitudParaEdicion(solicitud)
+                                            onNavigateToEdit(solicitud)
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Icon(imageVector = Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Modificar Datos", style = MaterialTheme.typography.labelSmall)
+                                    }
+
+                                    OutlinedButton(
+                                        onClick = { showDeleteConfirmDialog = true },
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                                    ) {
+                                        Icon(imageVector = Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Eliminar", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
                             }
                         }
                     }
                 }
 
-                // Tarjeta 2: Categorización y Descripción
+                // Si hay solicitud de información adicional por parte del Admin
+                if (!solicitud.solicitudInfoAdicional.isNullOrEmpty()) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(imageVector = Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Solicitud de Información Adicional (Admin)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.tertiary)
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(text = solicitud.solicitudInfoAdicional, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+
+                // Tarjeta 3: Requerimiento Completo y Antecedentes
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
@@ -478,7 +778,7 @@ fun SolicitudDetailScreen(
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
-                            text = "Información del Requerimiento",
+                            text = "Antecedentes e Información del Requerimiento",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
@@ -486,51 +786,69 @@ fun SolicitudDetailScreen(
 
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        DetailRow(
-                            icon = Icons.Default.Category,
-                            label = "Categoría",
-                            value = solicitud.categoria
-                        )
-
+                        DetailRow(icon = Icons.Default.Person, label = "Cliente / Solicitante", value = solicitud.clienteNombre)
                         Spacer(modifier = Modifier.height(10.dp))
-
-                        DetailRow(
-                            icon = Icons.Default.Build,
-                            label = "Servicio Relacionado",
-                            value = solicitud.servicio
-                        )
+                        DetailRow(icon = Icons.Default.Category, label = "Categoría", value = solicitud.categoria)
+                        Spacer(modifier = Modifier.height(10.dp))
+                        DetailRow(icon = Icons.Default.Build, label = "Servicio Relacionado", value = solicitud.servicio)
 
                         Spacer(modifier = Modifier.height(12.dp))
                         HorizontalDivider()
                         Spacer(modifier = Modifier.height(12.dp))
 
                         Row(verticalAlignment = Alignment.Top) {
-                            Icon(
-                                imageVector = Icons.Default.Description,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
+                            Icon(imageVector = Icons.Default.Description, contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
-                                Text(
-                                    text = "Descripción Completa",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Text("Descripción del Problema", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = solicitud.descripcion,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
+                                Text(text = solicitud.descripcion, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
                             }
                         }
                     }
                 }
 
-                // Tarjeta 3: Evidencia
+                // Tarjeta 4: Avances y Evidencias Registradas por el Técnico
+                if (!solicitud.comentariosAvances.isNullOrEmpty()) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(imageVector = Icons.AutoMirrored.Filled.Comment, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Avances y Resoluciones Registradas", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(text = solicitud.comentariosAvances, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+                        }
+                    }
+                }
+
+                // Tarjeta 5: Historial de Cambios de Estado
+                if (!solicitud.historialCambios.isNullOrEmpty()) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(imageVector = Icons.Default.History, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Historial de Cambios", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(text = solicitud.historialCambios, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+
+                // Tarjeta 6: Evidencia Fotográfica
                 if (!solicitud.evidenciaUri.isNullOrEmpty()) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -540,17 +858,9 @@ fun SolicitudDetailScreen(
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Default.Image,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
+                                Icon(imageVector = Icons.Default.Image, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "Evidencia Adjunta",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
+                                Text("Evidencia Adjunta", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             }
                             Spacer(modifier = Modifier.height(12.dp))
 
@@ -567,7 +877,7 @@ fun SolicitudDetailScreen(
                     }
                 }
 
-                // Tarjeta 4: QR de la Solicitud
+                // Tarjeta 7: QR de la Solicitud
                 GenerarQrCodeCard(codigo = solicitud.codigo)
             }
         }
@@ -575,7 +885,7 @@ fun SolicitudDetailScreen(
 }
 
 @Composable
-fun DetailRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String) {
+fun DetailRow(icon: ImageVector, label: String, value: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(
             imageVector = icon,

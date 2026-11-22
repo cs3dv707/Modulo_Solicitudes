@@ -29,8 +29,11 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Engineering
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PriorityHigh
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
@@ -59,6 +62,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -79,6 +83,7 @@ import java.util.Locale
 @Composable
 fun ListaSolicitudesScreen(
     userRole: UserRole,
+    loggedDisplayName: String = "",
     viewModel: SolicitudViewModel,
     onNavigateToForm: () -> Unit,
     onSolicitudClick: (Long) -> Unit,
@@ -86,26 +91,39 @@ fun ListaSolicitudesScreen(
 ) {
     val solicitudes by viewModel.solicitudes.collectAsState()
     val isAdmin = userRole == UserRole.ADMIN
+    val isTecnico = userRole == UserRole.TECNICO
+    val isCliente = userRole == UserRole.USER || userRole == UserRole.CLIENTE
+
     var solicitudPendienteDeEliminar by remember { mutableStateOf<SolicitudEntity?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedFiltroEstado by remember { mutableStateOf("Todas") }
+    var selectedFiltroPrioridad by remember { mutableStateOf("Todas") }
+    var soloAsignadasAMi by remember { mutableStateOf(isTecnico) }
 
-    val solicitudesFiltradas = remember(solicitudes, searchQuery, selectedFiltroEstado) {
+    val solicitudesFiltradas = remember(solicitudes, searchQuery, selectedFiltroEstado, selectedFiltroPrioridad, soloAsignadasAMi, loggedDisplayName) {
         solicitudes.filter { solicitud ->
             val coincideBusqueda = searchQuery.isBlank() ||
                     solicitud.titulo.contains(searchQuery, ignoreCase = true) ||
                     solicitud.codigo.contains(searchQuery, ignoreCase = true) ||
                     solicitud.categoria.contains(searchQuery, ignoreCase = true) ||
-                    solicitud.servicio.contains(searchQuery, ignoreCase = true)
+                    solicitud.servicio.contains(searchQuery, ignoreCase = true) ||
+                    (solicitud.tecnicoAsignado != null && solicitud.tecnicoAsignado.contains(searchQuery, ignoreCase = true))
 
             val coincideEstado = selectedFiltroEstado == "Todas" ||
                     solicitud.estado.equals(selectedFiltroEstado, ignoreCase = true)
 
-            coincideBusqueda && coincideEstado
+            val coincidePrioridad = selectedFiltroPrioridad == "Todas" ||
+                    solicitud.prioridad.equals(selectedFiltroPrioridad, ignoreCase = true)
+
+            val coincideTecnico = !soloAsignadasAMi || (solicitud.tecnicoAsignado != null &&
+                    (loggedDisplayName.isBlank() || solicitud.tecnicoAsignado.contains(loggedDisplayName, ignoreCase = true) ||
+                     loggedDisplayName.contains(solicitud.tecnicoAsignado, ignoreCase = true)))
+
+            coincideBusqueda && coincideEstado && coincidePrioridad && coincideTecnico
         }
     }
 
-    if (solicitudPendienteDeEliminar != null && !isAdmin) {
+    if (solicitudPendienteDeEliminar != null && isCliente) {
         AlertDialog(
             onDismissRequest = { solicitudPendienteDeEliminar = null },
             title = { Text("Eliminar solicitud") },
@@ -138,7 +156,9 @@ fun ListaSolicitudesScreen(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.Assignment,
+                                    imageVector = if (isTecnico) Icons.Default.Engineering
+                                    else if (isAdmin) Icons.Default.Person
+                                    else Icons.AutoMirrored.Filled.Assignment,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                     modifier = Modifier.size(20.dp)
@@ -148,12 +168,18 @@ fun ListaSolicitudesScreen(
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
                             Text(
-                                text = if (isAdmin) "Revisar Solicitudes" else "Mis Solicitudes",
+                                text = when {
+                                    isAdmin -> "Panel de Control / Solicitudes"
+                                    isTecnico -> "Mis Solicitudes Asignadas"
+                                    else -> "Mis Solicitudes / Seguimiento"
+                                },
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = if (isAdmin) "Vista de Administrador (Sin permiso de borrado)" else "Gestiona y modifica tus requerimientos",
+                                text = if (isAdmin) "Filtrar por Cliente, Estado, Prioridad y Responsable"
+                                else if (isTecnico) "Ver antecedentes, avances y resolver"
+                                else "Revisa el estado de tus requerimientos",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -174,7 +200,7 @@ fun ListaSolicitudesScreen(
             )
         },
         floatingActionButton = {
-            if (!isAdmin) {
+            if (isCliente) {
                 FloatingActionButton(
                     onClick = onNavigateToForm,
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -190,7 +216,6 @@ fun ListaSolicitudesScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
-            // Tarjeta Resumen Estadístico
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -200,30 +225,45 @@ fun ListaSolicitudesScreen(
                 ),
                 shape = RoundedCornerShape(16.dp)
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            text = "Total de Solicitudes",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = "${solicitudes.size}",
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = "Panel Resumen de Solicitudes",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = "${solicitudes.size} solicitudes totales",
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+
+                        if (isTecnico) {
+                            FilterChip(
+                                selected = soloAsignadasAMi,
+                                onClick = { soloAsignadasAMi = !soloAsignadasAMi },
+                                label = { Text("Solo mis asignadas") }
+                            )
+                        }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        StatBadge(label = "Recibidas", count = solicitudes.count { it.estado.equals("Recibida", ignoreCase = true) })
-                        StatBadge(label = "Filtradas", count = solicitudesFiltradas.size)
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        item { StatBadge(label = "Recibidas", count = solicitudes.count { it.estado.equals("Recibida", ignoreCase = true) }) }
+                        item { StatBadge(label = "En revisión", count = solicitudes.count { it.estado.equals("En revisión", ignoreCase = true) }) }
+                        item { StatBadge(label = "Asignadas", count = solicitudes.count { it.estado.equals("Asignada", ignoreCase = true) }) }
+                        item { StatBadge(label = "En proceso", count = solicitudes.count { it.estado.equals("En proceso", ignoreCase = true) }) }
+                        item { StatBadge(label = "Resueltas", count = solicitudes.count { it.estado.equals("Resuelta", ignoreCase = true) }) }
+                        item { StatBadge(label = "Cerradas", count = solicitudes.count { it.estado.equals("Cerrada", ignoreCase = true) || it.estado.equals("Cerrado", ignoreCase = true) }) }
                     }
                 }
             }
@@ -234,8 +274,8 @@ fun ListaSolicitudesScreen(
                 onValueChange = { searchQuery = it },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                placeholder = { Text("Buscar por título, código o servicio...") },
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
+                placeholder = { Text("Buscar por título, código, categoría, servicio o técnico...") },
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Default.Search,
@@ -254,28 +294,44 @@ fun ListaSolicitudesScreen(
                 shape = RoundedCornerShape(12.dp)
             )
 
-            // Fila de Chips de Filtro
+            // Fila de Chips de Filtro por Estado
             LazyRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                val opcionesFiltro = listOf("Todas", "Recibida", "En Proceso", "Resuelta", "Cerrado")
-                items(opcionesFiltro) { filtro ->
+                val opcionesEstado = listOf("Todas", "Recibida", "En revisión", "Pendiente de información", "Asignada", "En proceso", "Resuelta", "Cerrada", "Cancelada")
+                items(opcionesEstado) { filtro ->
                     FilterChip(
                         selected = selectedFiltroEstado == filtro,
                         onClick = { selectedFiltroEstado = filtro },
-                        label = { Text(filtro) },
+                        label = { Text(filtro, style = MaterialTheme.typography.labelSmall) },
                         leadingIcon = if (selectedFiltroEstado == filtro) {
                             {
                                 Icon(
                                     imageVector = Icons.Default.FilterList,
                                     contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
                                 )
                             }
                         } else null
+                    )
+                }
+            }
+
+            // Fila de Chips de Filtro por Prioridad
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                val opcionesPrioridad = listOf("Todas", "Alta", "Media", "Baja")
+                items(opcionesPrioridad) { prio ->
+                    FilterChip(
+                        selected = selectedFiltroPrioridad == prio,
+                        onClick = { selectedFiltroPrioridad = prio },
+                        label = { Text("Prioridad: $prio", style = MaterialTheme.typography.labelSmall) }
                     )
                 }
             }
@@ -317,14 +373,14 @@ fun ListaSolicitudesScreen(
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = if (solicitudes.isEmpty()) {
-                                if (isAdmin) "Aún no se han registrado solicitudes en la base de datos."
-                                else "Crea tu primera solicitud presionando el botón + o desde el menú principal."
-                            } else "Prueba ajustando los términos de búsqueda o el filtro seleccionado.",
+                                if (isCliente) "Crea tu primera solicitud presionando el botón +."
+                                else "Aún no se han registrado solicitudes en el sistema."
+                            } else "Prueba ajustando el término de búsqueda o desactivando filtros.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 16.dp)
                         )
-                        if (solicitudes.isEmpty() && !isAdmin) {
+                        if (solicitudes.isEmpty() && isCliente) {
                             Spacer(modifier = Modifier.height(20.dp))
                             Button(onClick = onNavigateToForm) {
                                 Icon(Icons.Default.Add, contentDescription = null)
@@ -347,7 +403,7 @@ fun ListaSolicitudesScreen(
                         ) {
                             SolicitudCardItem(
                                 solicitud = solicitud,
-                                canDelete = !isAdmin,
+                                canDelete = isCliente,
                                 onClick = { onSolicitudClick(solicitud.id) },
                                 onDelete = { solicitudPendienteDeEliminar = solicitud }
                             )
@@ -463,8 +519,11 @@ fun SolicitudCardItem(
                         )
                     }
 
-                    // Estado Badge
-                    EstadoChip(estado = solicitud.estado)
+                    // Priority & Estado Chips
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        PrioridadChip(prioridad = solicitud.prioridad)
+                        EstadoChip(estado = solicitud.estado)
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(6.dp))
@@ -492,6 +551,27 @@ fun SolicitudCardItem(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.secondary
                     )
+                }
+
+                if (!solicitud.tecnicoAsignado.isNullOrEmpty()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(top = 2.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Engineering,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                            tint = MaterialTheme.colorScheme.tertiary
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Técnico: ${solicitud.tecnicoAsignado}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.tertiary
+                        )
+                    }
                 }
 
                 Row(
@@ -536,12 +616,50 @@ fun SolicitudCardItem(
 }
 
 @Composable
+fun PrioridadChip(prioridad: String) {
+    val (bgColor, fgColor) = when (prioridad.lowercase()) {
+        "alta" -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
+        "media" -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
+        else -> MaterialTheme.colorScheme.surfaceContainerHigh to MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    Surface(
+        color = bgColor,
+        shape = RoundedCornerShape(6.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (prioridad.equals("Alta", ignoreCase = true)) {
+                Icon(
+                    imageVector = Icons.Default.PriorityHigh,
+                    contentDescription = null,
+                    tint = fgColor,
+                    modifier = Modifier.size(12.dp)
+                )
+            }
+            Text(
+                text = prioridad,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = fgColor
+            )
+        }
+    }
+}
+
+@Composable
 fun EstadoChip(estado: String) {
     val (bgColor, fgColor) = when (estado.lowercase()) {
         "recibida" -> StatusRecibidaBg to StatusRecibidaFg
+        "en revisión" -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
+        "pendiente de información" -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
+        "asignada" -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
         "en proceso" -> StatusEnProcesoBg to StatusEnProcesoFg
         "resuelta" -> StatusResueltaBg to StatusResueltaFg
         "cerrado", "cerrada" -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
+        "cancelada" -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
         else -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
     }
 

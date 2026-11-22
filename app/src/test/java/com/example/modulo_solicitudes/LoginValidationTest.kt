@@ -60,6 +60,16 @@ class LoginValidationTest {
     }
 
     @Test
+    fun validTechnicianCredentials_accepted() {
+        assertTrue(LoginValidation.validateCredentials("tec1", "tec1"))
+        assertTrue(LoginValidation.validateCredentials("tec2", "tec2"))
+        assertTrue(LoginValidation.validateCredentials("tec3", "tec3"))
+        assertEquals(UserRole.TECNICO, LoginValidation.getRoleForCredentials("tec1", "tec1"))
+        assertEquals(UserRole.TECNICO, LoginValidation.getRoleForCredentials("tec2", "tec2"))
+        assertEquals(UserRole.TECNICO, LoginValidation.getRoleForCredentials("tec3", "tec3"))
+    }
+
+    @Test
     fun invalidUserOrPassword_rejected() {
         assertFalse(LoginValidation.validateCredentials("user", "wrongpass"))
         assertFalse(LoginValidation.validateCredentials("admin", "wrongpass"))
@@ -91,6 +101,22 @@ class LoginValidationTest {
         val state = viewModel.uiState.value
         assertTrue(state.isSuccess)
         assertEquals(UserRole.USER, state.loggedRole)
+        assertNull(state.generalError)
+        assertNull(state.usuarioError)
+        assertNull(state.passwordError)
+    }
+
+    @Test
+    fun viewModel_loginSuccessWithTechnician() {
+        val viewModel = LoginViewModel()
+        viewModel.onUsuarioChanged("tec1")
+        viewModel.onPasswordChanged("tec1")
+        viewModel.onLoginClick()
+
+        val state = viewModel.uiState.value
+        assertTrue(state.isSuccess)
+        assertEquals(UserRole.TECNICO, state.loggedRole)
+        assertEquals("Técnico 1: Juan Pérez", state.loggedDisplayName)
         assertNull(state.generalError)
         assertNull(state.usuarioError)
         assertNull(state.passwordError)

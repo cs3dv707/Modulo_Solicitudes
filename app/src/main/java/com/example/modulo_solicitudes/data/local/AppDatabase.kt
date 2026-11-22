@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [SolicitudEntity::class], version = 3, exportSchema = false)
+@Database(entities = [SolicitudEntity::class], version = 4, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun solicitudDao(): SolicitudDao
 
@@ -27,6 +27,17 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE solicitudes ADD COLUMN prioridad TEXT NOT NULL DEFAULT 'Media'")
+                db.execSQL("ALTER TABLE solicitudes ADD COLUMN tecnicoAsignado TEXT")
+                db.execSQL("ALTER TABLE solicitudes ADD COLUMN clienteNombre TEXT NOT NULL DEFAULT 'Cliente Demostración'")
+                db.execSQL("ALTER TABLE solicitudes ADD COLUMN historialCambios TEXT")
+                db.execSQL("ALTER TABLE solicitudes ADD COLUMN comentariosAvances TEXT")
+                db.execSQL("ALTER TABLE solicitudes ADD COLUMN solicitudInfoAdicional TEXT")
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -34,7 +45,6 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "solicitudes_database"
                 )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .fallbackToDestructiveMigrationOnDowngrade()
                 .build()
                 INSTANCE = instance

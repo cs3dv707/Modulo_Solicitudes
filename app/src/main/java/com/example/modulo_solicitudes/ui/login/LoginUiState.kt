@@ -9,5 +9,7 @@ data class LoginUiState(
     val generalError: String? = null,
     val isSuccess: Boolean = false,
     val isLoading: Boolean = false,
-    val loggedRole: UserRole = UserRole.USER
+    val loggedRole: UserRole = UserRole.USER,
+    val loggedUsername: String = "",
+    val loggedDisplayName: String = ""
 )

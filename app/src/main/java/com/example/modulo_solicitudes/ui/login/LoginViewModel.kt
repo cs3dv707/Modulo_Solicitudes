@@ -61,13 +61,16 @@ class LoginViewModel : ViewModel() {
         )
 
         if (role != null) {
+            val displayName = LoginValidation.getDisplayNameForUser(currentState.usuario)
             _uiState.update {
                 it.copy(
                     usuarioError = null,
                     passwordError = null,
                     generalError = null,
                     isSuccess = true,
-                    loggedRole = role
+                    loggedRole = role,
+                    loggedUsername = currentState.usuario.trim(),
+                    loggedDisplayName = displayName
                 )
             }
         } else {

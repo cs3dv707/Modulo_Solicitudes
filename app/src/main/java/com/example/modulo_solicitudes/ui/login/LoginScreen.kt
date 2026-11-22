@@ -98,14 +98,14 @@ fun LoginScreen(
                 Spacer(modifier = Modifier.height(24.dp))
 
                 Text(
-                    text = "Módulo de Solicitudes",
+                    text = "Gestión de Solicitudes",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
                 )
 
                 Text(
-                    text = "Ingrese sus credenciales para continuar",
+                    text = "Servicios Digitales · MVVM · Room · Retrofit",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
@@ -162,8 +162,8 @@ fun LoginScreen(
                         OutlinedTextField(
                             value = uiState.usuario,
                             onValueChange = { viewModel.onUsuarioChanged(it) },
-                            label = { Text("Usuario / Correo") },
-                            placeholder = { Text("admin") },
+                            label = { Text("Usuario / Perfil") },
+                            placeholder = { Text("admin / usuario / tec1") },
                             leadingIcon = {
                                 Icon(
                                     imageVector = Icons.Default.Person,
@@ -278,18 +278,33 @@ fun LoginScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
-                                text = "Credenciales de prueba:",
+                                text = "Credenciales de prueba por perfil:",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer
                             )
                             Text(
-                                text = "• Admin: admin / admin",
+                                text = "👤 Cliente: usuario / usuario (o cliente)",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer
                             )
                             Text(
-                                text = "• Usuario: usuario / usuario",
+                                text = "🛠️ Admin: admin / admin",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                            Text(
+                                text = "👷 Técnico 1 (Redes): tec1 / tec1",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                            Text(
+                                text = "👷 Técnico 2 (Hardware): tec2 / tec2",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                            Text(
+                                text = "👷 Técnico 3 (Infraestructura): tec3 / tec3",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer
                             )
