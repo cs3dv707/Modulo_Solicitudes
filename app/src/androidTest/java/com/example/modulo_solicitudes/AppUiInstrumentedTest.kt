@@ -86,6 +86,7 @@ class AppUiInstrumentedTest {
         composeTestRule.onNodeWithText("Usuario / Perfil").performTextInput("admin")
         composeTestRule.onNodeWithText("Contraseña").performTextInput("admin")
         composeTestRule.onNodeWithText("Ingresar").performClick()
+        composeTestRule.waitForIdle()
 
         assertTrue(successTriggered)
     }
@@ -105,6 +106,7 @@ class AppUiInstrumentedTest {
         composeTestRule.onNodeWithText("Usuario / Perfil").performTextInput("usuario")
         composeTestRule.onNodeWithText("Contraseña").performTextInput("usuario")
         composeTestRule.onNodeWithText("Ingresar").performClick()
+        composeTestRule.waitForIdle()
 
         assertTrue(successTriggered)
     }
@@ -166,6 +168,8 @@ class AppUiInstrumentedTest {
         }
 
         composeTestRule.onNodeWithText("Cerrar Sesión").performClick()
+        composeTestRule.waitForIdle()
+
         assertTrue(logoutTriggered)
     }
 
@@ -186,6 +190,8 @@ class AppUiInstrumentedTest {
         }
 
         composeTestRule.onNodeWithText("3. Catálogo External REST & API").performClick()
+        composeTestRule.waitForIdle()
+
         assertTrue(apiPostsTriggered)
     }
 
@@ -206,6 +212,8 @@ class AppUiInstrumentedTest {
         }
 
         composeTestRule.onNodeWithText("1. Lista y Gestión de Solicitudes").performClick()
+        composeTestRule.waitForIdle()
+
         assertTrue(listTriggered)
     }
 }
