@@ -4,13 +4,15 @@ data class SolicitudValidationResult(
     val tituloError: String? = null,
     val descripcionError: String? = null,
     val categoriaError: String? = null,
-    val servicioError: String? = null
+    val servicioError: String? = null,
+    val telefonoError: String? = null
 ) {
     val isValid: Boolean
         get() = tituloError == null &&
             descripcionError == null &&
             categoriaError == null &&
-            servicioError == null
+            servicioError == null &&
+            telefonoError == null
 }
 
 object SolicitudValidation {
@@ -18,12 +20,16 @@ object SolicitudValidation {
         titulo: String,
         descripcion: String,
         categoria: String,
-        servicio: String
+        servicio: String,
+        telefono: String
     ): SolicitudValidationResult {
         val trimmedTitulo = titulo.trim()
         val trimmedDescripcion = descripcion.trim()
         val trimmedCategoria = categoria.trim()
         val trimmedServicio = servicio.trim()
+        val trimmedTelefono = telefono.trim()
+
+        val telefonoInt = trimmedTelefono.toIntOrNull()
 
         return SolicitudValidationResult(
             tituloError = when {
@@ -46,6 +52,12 @@ object SolicitudValidation {
                 trimmedDescripcion.isEmpty() -> "La descripción es obligatoria"
                 trimmedDescripcion.length < 10 -> "La descripción debe tener al menos 10 caracteres"
                 trimmedDescripcion.length > 500 -> "La descripción no puede exceder los 500 caracteres"
+                else -> null
+            },
+            telefonoError = when {
+                trimmedTelefono.isEmpty() -> "El telefono es obligatorio"
+                trimmedTelefono.length != 9 -> "El telefono debe contener nueve numeros"
+                telefonoInt == null -> "El telefono debe ser un numero"
                 else -> null
             }
         )

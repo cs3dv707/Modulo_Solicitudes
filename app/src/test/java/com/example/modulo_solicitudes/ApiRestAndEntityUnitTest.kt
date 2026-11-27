@@ -97,7 +97,7 @@ class ApiRestAndEntityUnitTest {
 
     @Test
     fun test8_solicitudValidationEmptyTitle() {
-        val result = SolicitudValidation.validate("", "Descripción de prueba para la solicitud.", "Soporte", "Red")
+        val result = SolicitudValidation.validate("", "Descripción de prueba para la solicitud.", "Soporte", "Red", "912345678")
         assertEquals("El título es obligatorio", result.tituloError)
         assertFalse(result.isValid)
     }

@@ -8,12 +8,15 @@ data class SolicitudUiState(
     val categoria: String = "",
     val servicio: String = "",
     val evidenciaUri: String? = null,
+    val telefono: String = "",
     val motivoCierre: String? = null,
 
     val tituloError: String? = null,
     val descripcionError: String? = null,
     val categoriaError: String? = null,
     val servicioError: String? = null,
+    val telefonoError: String? = null,
+
 
     val guardando: Boolean = false,
     val guardadoExitosamente: Boolean = false,

@@ -543,6 +543,46 @@ fun SolicitudFormScreen(
                             .height(130.dp),
                         maxLines = 5,
                         shape = RoundedCornerShape(12.dp)
+
+
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    OutlinedTextField(
+                        value = uiState.telefono,
+                        onValueChange = { viewModel.onTelefonoChange(it) },
+                        label = { Text("Teléfono * (obligatorio)") },
+                        placeholder = { Text("Agrega tu número de teléfono") },
+                        isError = uiState.telefonoError != null,
+                        supportingText = {
+                            AnimatedVisibility(
+                                visible = uiState.telefonoError != null,
+                                enter = fadeIn() + expandVertically(),
+                                exit = fadeOut() + shrinkVertically()
+                            ) {
+                                uiState.telefonoError?.let {
+                                    Text(text = it, color = MaterialTheme.colorScheme.error)
+                                }
+                            }
+                        },
+                        trailingIcon = {
+                            if (uiState.telefonoError != null || uiState.telefono.isNotBlank()) {
+                                Icon(
+                                    imageVector = if (uiState.telefonoError == null) Icons.Default.CheckCircle
+                                    else Icons.Default.ErrorOutline,
+                                    contentDescription = null,
+                                    tint = if (uiState.telefonoError == null) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.error
+                                )
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(130.dp),
+                        maxLines = 5,
+                        shape = RoundedCornerShape(12.dp)
+
+
                     )
                 }
 

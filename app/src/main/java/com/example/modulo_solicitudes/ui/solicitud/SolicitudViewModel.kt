@@ -48,7 +48,7 @@ class SolicitudViewModel(private val repository: SolicitudRepository) : ViewMode
             currentState.copy(
                 titulo = titulo,
                 tituloError = SolicitudValidation.validate(
-                    titulo, currentState.descripcion, currentState.categoria, currentState.servicio
+                    titulo, currentState.descripcion, currentState.categoria, currentState.servicio, currentState.telefono
                 ).tituloError,
                 guardadoError = null
             )
@@ -58,7 +58,7 @@ class SolicitudViewModel(private val repository: SolicitudRepository) : ViewMode
     fun onDescripcionChange(descripcion: String) {
         _uiState.update { currentState ->
             val error = SolicitudValidation.validate(
-                currentState.titulo, descripcion, currentState.categoria, currentState.servicio
+                currentState.titulo, descripcion, currentState.categoria, currentState.servicio, currentState.telefono
             ).descripcionError
             currentState.copy(
                 descripcion = descripcion,
@@ -73,7 +73,7 @@ class SolicitudViewModel(private val repository: SolicitudRepository) : ViewMode
             currentState.copy(
                 categoria = categoria,
                 categoriaError = SolicitudValidation.validate(
-                    currentState.titulo, currentState.descripcion, categoria, currentState.servicio
+                    currentState.titulo, currentState.descripcion, categoria, currentState.servicio, currentState.telefono
                 ).categoriaError,
                 guardadoError = null
             )
@@ -85,24 +85,36 @@ class SolicitudViewModel(private val repository: SolicitudRepository) : ViewMode
             currentState.copy(
                 servicio = servicio,
                 servicioError = SolicitudValidation.validate(
-                    currentState.titulo, currentState.descripcion, currentState.categoria, servicio
+                    currentState.titulo, currentState.descripcion, currentState.categoria, servicio, currentState.telefono
                 ).servicioError,
                 guardadoError = null
             )
         }
     }
-
+    fun onTelefonoChange(telefono: String) {
+        _uiState.update { currentState ->
+            currentState.copy(
+                telefono = telefono,
+                telefonoError = SolicitudValidation.validate(
+                    currentState.titulo, currentState.descripcion, currentState.categoria, currentState.servicio, telefono
+                ).telefonoError,
+                guardadoError = null
+            )
+        }
+    }
     fun onEvidenciaUriChange(uriString: String?) {
         _uiState.update { currentState ->
             currentState.copy(evidenciaUri = uriString)
         }
     }
 
+
+
     fun validarFormulario(): Boolean {
         val state = _uiState.value
 
         val result = SolicitudValidation.validate(
-            state.titulo, state.descripcion, state.categoria, state.servicio
+            state.titulo, state.descripcion, state.categoria, state.servicio, state.telefono
         )
 
         _uiState.update {
@@ -110,7 +122,8 @@ class SolicitudViewModel(private val repository: SolicitudRepository) : ViewMode
                 tituloError = result.tituloError,
                 descripcionError = result.descripcionError,
                 categoriaError = result.categoriaError,
-                servicioError = result.servicioError
+                servicioError = result.servicioError,
+                telefonoError = result.telefonoError
             )
         }
 
@@ -124,6 +137,7 @@ class SolicitudViewModel(private val repository: SolicitudRepository) : ViewMode
                 descripcion = solicitud.descripcion,
                 categoria = solicitud.categoria,
                 servicio = solicitud.servicio,
+                telefono = solicitud.telefono,
                 evidenciaUri = solicitud.evidenciaUri,
                 motivoCierre = solicitud.motivoCierre,
                 isEditing = true,
@@ -133,6 +147,7 @@ class SolicitudViewModel(private val repository: SolicitudRepository) : ViewMode
                 descripcionError = null,
                 categoriaError = null,
                 servicioError = null,
+                telefonoError = null,
                 guardadoError = null
             )
         }

@@ -13,6 +13,7 @@ data class SolicitudEntity(
     val categoria: String,
     val servicio: String,
     val evidenciaUri: String? = null,
+    val telefono: String = "",
     val estado: String = "Recibida",
     val fechaHora: Long = System.currentTimeMillis(),
     val motivoCierre: String? = null,
