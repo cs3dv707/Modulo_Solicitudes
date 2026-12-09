@@ -120,6 +120,7 @@ fun SolicitudDetailScreen(
     var showResponderInfoDialog by remember { mutableStateOf(false) }
     var showRegistrarAvanceDialog by remember { mutableStateOf(false) }
     var showProponerResolucionDialog by remember { mutableStateOf(false) }
+    var showCerrarAdminDialog by remember { mutableStateOf(false) }
     var showReaperturaDialog by remember { mutableStateOf(false) }
     var showDeleteConfirmDialog by remember { mutableStateOf(false) }
 
@@ -132,6 +133,7 @@ fun SolicitudDetailScreen(
     var avanceComentarioTexto by remember { mutableStateOf("") }
     var propuestaResolucionTexto by remember { mutableStateOf("") }
     var motivoReaperturaTexto by remember { mutableStateOf("") }
+    var motivoCierreAdminTexto by remember { mutableStateOf("Solución verificada y cerrada por administración.") }
 
     // Admin Dialog: Asignar Técnico y Prioridad
     if (showAsignarDialog && solicitud != null) {
@@ -335,11 +337,52 @@ fun SolicitudDetailScreen(
                         }
                     }
                 ) {
-                    Text("Proponer Resolución")
+                    Text("Dar Solución (Pasa a Resuelta)")
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showProponerResolucionDialog = false }) { Text("Cancelar") }
+            }
+        )
+    }
+
+    // Admin Dialog: Cerrar Solicitud (Asignar como Cerrada)
+    if (showCerrarAdminDialog && solicitud != null) {
+        AlertDialog(
+            onDismissRequest = { showCerrarAdminDialog = false },
+            title = { Text("Asignar / Marcar Solicitud como Cerrada", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Indique la nota o motivo de cierre final para la solicitud ${solicitud.codigo}:")
+                    OutlinedTextField(
+                        value = motivoCierreAdminTexto,
+                        onValueChange = { motivoCierreAdminTexto = it },
+                        label = { Text("Motivo / Nota de Cierre") },
+                        placeholder = { Text("ej. Solución técnica verificada con éxito") },
+                        modifier = Modifier.fillMaxWidth(),
+                        maxLines = 3
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (motivoCierreAdminTexto.isNotBlank()) {
+                            viewModel.actualizarEstadoSolicitud(
+                                solicitud = solicitud,
+                                nuevoEstado = "Cerrada",
+                                motivoCierre = motivoCierreAdminTexto.trim(),
+                                context = context
+                            )
+                            showCerrarAdminDialog = false
+                        }
+                    }
+                ) {
+                    Text("Confirmar y Cerrar Solicitud")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCerrarAdminDialog = false }) { Text("Cancelar") }
             }
         )
     }
@@ -568,6 +611,19 @@ fun SolicitudDetailScreen(
                                     Text("Acciones Administrador / Coordinador", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                                 }
 
+                                if (solicitud.estado.equals("Resuelta", ignoreCase = true)) {
+                                    Button(
+                                        onClick = { showCerrarAdminDialog = true },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                                    ) {
+                                        Icon(imageVector = Icons.Default.CheckCircle, contentDescription = null)
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("Asignar / Marcar como Cerrada", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(
                                         onClick = { showAsignarDialog = true },
@@ -591,6 +647,18 @@ fun SolicitudDetailScreen(
                                 }
 
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (!solicitud.estado.equals("Resuelta", ignoreCase = true) && !solicitud.estado.equals("Cerrada", ignoreCase = true)) {
+                                        Button(
+                                            onClick = { showCerrarAdminDialog = true },
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(12.dp)
+                                        ) {
+                                            Icon(imageVector = Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text("Cerrar Solicitud", style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+
                                     OutlinedButton(
                                         onClick = { viewModel.actualizarEstadoSolicitud(solicitud, "En revisión", null, context) },
                                         modifier = Modifier.weight(1f),
@@ -662,7 +730,7 @@ fun SolicitudDetailScreen(
                                     ) {
                                         Icon(imageVector = Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Proponer Resolución", style = MaterialTheme.typography.labelSmall)
+                                        Text("Dar Solución (Pasar a Resuelta)", style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
                             }
@@ -765,6 +833,25 @@ fun SolicitudDetailScreen(
                             }
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(text = solicitud.solicitudInfoAdicional, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+
+                // Si la solicitud tiene motivo o nota de cierre final
+                if (!solicitud.motivoCierre.isNullOrEmpty()) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(imageVector = Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Detalle de Cierre Final", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(text = solicitud.motivoCierre, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
                     }
                 }
